@@ -1,0 +1,2 @@
+# Python 3.12+，仅使用标准库，无第三方 pip 依赖。图形界面需 Tkinter/Tk。
+# 另需 FFmpeg（支持 soxr）、ffprobe 和自行构建的原生 DSP 库。

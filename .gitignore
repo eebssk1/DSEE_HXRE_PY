@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+/dsee/_native/
+*.o
+*.dll
+*.so
+*.log
+/.venv/
+/build/
+/dist/

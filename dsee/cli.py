@@ -42,6 +42,9 @@ def _arguments() -> argparse.Namespace:
         group.add_argument("--advanced", action="store_true")
         group.add_argument("--level", type=int, choices=range(8, 17), help="16 disables F76")
         group.add_argument("--no-heq", action="store_true", help="bypass HEQ on DSX paths")
+        group.add_argument("--force-aac-table", action="store_true",
+                           help="use the AAC level table for Vorbis instead of automatic selection; "
+                                "--level still takes priority (no transcoding)")
         group.add_argument("--force-f80", type=int, choices=FACTORS, help="override --up; 1 disables F80")
         group.add_argument("--rate", type=int, choices=FILE_RATES, help="post-DSP file rate")
         group.add_argument("--codec", choices=("source", "pcm", "wav", "flac", "alac", "m4a"))
@@ -91,8 +94,9 @@ def main() -> int:
         return int(not (tools.ffmpeg_ok and tools.ffprobe_ok))
     backend = Backend(tools)
     advanced = None
-    if args.advanced or args.level or args.force_f80 or args.no_heq or args.rate or args.codec:
+    if args.advanced or args.level or args.force_f80 or args.no_heq or args.rate or args.codec or args.force_aac_table:
         advanced = Advanced(heq=not args.no_heq, f80=args.force_f80 or 0, level=args.level or 0,
+                            force_aac_table=args.force_aac_table,
                             file_rate=args.rate or 0, file_bits=args.bits,
                             file_codec="" if args.codec == "source" else args.codec or "flac")
     paths = [p for item in args.inputs for p in (list_audio_files(item) if item.is_dir() else [item])]
@@ -112,8 +116,12 @@ def main() -> int:
                            on_progress=_progress if args.progress else None)
     _show({"ok": result.ok, "fail": result.fail, "slots": result.slots, "jobs": result.jobs,
            "peak_tracks": result.peak_tracks, "wall_secs": result.wall_secs, "outputs": result.outputs,
-           "errors": result.errors, "warnings": [item.report.warning for item in result.items
-                                                  if item.report and item.report.warning]})
+           "errors": result.errors,
+           "warnings": [f"{item.report.plan.path}: {item.report.warning}" if item.report.plan.warning
+                        else item.report.warning for item in result.items if item.report and item.report.warning],
+           "vorbis": [{"path": item.report.plan.path, "table": item.report.plan.vorbis_table,
+                       "level": item.report.plan.display_level} for item in result.items
+                      if item.report and item.report.plan.vorbis_table]})
     return int(result.fail > 0)
 
 

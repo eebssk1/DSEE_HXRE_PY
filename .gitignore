@@ -6,5 +6,6 @@ __pycache__/
 *.so
 *.log
 /.venv/
+/.aim/
 /build/
 /dist/

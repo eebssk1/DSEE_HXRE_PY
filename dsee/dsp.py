@@ -44,6 +44,7 @@ class MediaFacts:
     bit_rate: int  # bit/s, not kb/s; 0 when unknown
     codec_name: str
     path_has_cbr: bool = False
+    bit_rate_from_container: bool = False
 
 
 @dataclass(frozen=True)
@@ -51,9 +52,28 @@ class Overrides:
     level: int = 0  # auto, 8..15 force F76, 16 disables F76
     f80: int = 0  # auto, 1 disables, 2/4 are hints, not output rates
     heq: bool = True  # only consulted on the DSX path, as in process_file
+    force_aac_table: bool = False  # Vorbis auto-level only
 
 
 _DEFAULTS = Overrides()
+
+
+def _vorbis_level(facts: MediaFacts, overrides: Overrides) -> tuple[str, int]:
+    if overrides.level:
+        return "manual", 0
+    if overrides.force_aac_table:
+        return "aac-forced", 0
+    # Bound interpolation by the observed q0..10 stream hints (bit/s), not the
+    # file average. Fractional quality settings need not report a standard rate.
+    bps = facts.bit_rate
+    if (facts.channels != 2 or facts.rate not in (44100, 48000)
+            or facts.bit_rate_from_container or not 64_000 <= bps <= 499_821):
+        return "aac-fallback", 0
+    # Fractional-quality 2x tests favoured switching one 4 kb/s step before
+    # the nearest-neighbour midpoints (152 and 248), retaining all 21 anchors.
+    level = 14 if bps >= 244_000 else 13 if bps >= 148_000 else 11
+    # Source.sb is an explicit level, so pick_level skips its automatic 48 kHz adjustment.
+    return "vorbis", level - int(facts.rate == 48000)
 
 
 class Session:
@@ -82,11 +102,17 @@ class Session:
         self._bits = int(bits)
         self._overrides = overrides
         self._lib = lib = library()
+        codec = facts.codec_name.lower()
+        self.vorbis_table: str | None = None
+        # Reuse the native AAC filter slot only. The decoder and MediaFacts keep
+        # the original codec; no transcoding, global table edits or ABI changes.
         media = Facts(facts.rate, facts.channels, facts.bits, facts.bit_rate,
-                      facts.codec_name.lower().encode()[:63], int(facts.path_has_cbr))
+                      b"aac" if codec == "vorbis" else codec.encode()[:63], int(facts.path_has_cbr))
         self._source = Source()
         _check("fill_source", lib.dsee_fill_source(media, output_rate, self._bits,
                                                     int(enable), self._source))
+        if codec == "vorbis" and enable:
+            self.vorbis_table, self._source.sb = _vorbis_level(facts, overrides)
         size = lib.dsee_mem_size()
         self._mem = (ct.c_uint8 * size)()
         self._cfg = cfg = Config()

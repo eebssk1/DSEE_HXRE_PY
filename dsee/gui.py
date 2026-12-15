@@ -309,6 +309,7 @@ class App:
             base=s.color,
             advanced=s.advanced,
             heq=s.heq,
+            force_aac_table=s.force_aac_table,
             rate=s.rate,
             bits=s.bits,
             codec=s.codec,
@@ -553,6 +554,8 @@ class App:
                 same=plan.same_rate_repair,
                 allowed=plan.allowed_ups,
                 slots=plan.slot_cost,
+                vorbis_table=plan.vorbis_table,
+                warning=plan.warning,
                 err=plan.error,
             )
         self.draw(key)
@@ -673,6 +676,8 @@ class App:
             state = t("仅 HEQ", "HEQ only")
         else:
             state = t("待处理", "Pending")
+        if a and a.warning and not row.error and (not progress or progress.stage == "done"):
+            state += " !"
         self.tree.item(
             key,
             values=(
@@ -782,6 +787,11 @@ class App:
             message = t("请选择输出文件夹", "Choose an output folder")
         else:
             message = t(f"{n} 首 · 就绪", f"Ready · {n} track" + ("s" if n > 1 else ""))
+        if not (bad or pending or self.busy or self.detecting or self.closing):
+            count = sum(1 for r in self.rows.values() if r.plan and r.plan.warning)
+            if count:
+                message += t(f" · 警告：{count} 首 Vorbis 回退 AAC 码表（!）",
+                             f" · Warning: {count} Vorbis AAC table fallback(s) (!)")
         self.status_label.configure(style="Bad.TLabel" if bad else "TLabel")
         self.status.set(message)
 
@@ -792,10 +802,16 @@ class App:
             lines.append(progress.error)
         if row.error:
             lines.append(row.error)
+        if a and a.warning:
+            lines.append(t("警告：Vorbis 码率或音频规格不在实测表内，已回退 AAC 码表", a.warning))
         if row.result:
             lines.append(t("输出：", "Output: ") + (row.result.output.name if brief else str(row.result.output)))
             if row.result.warning:
-                lines.append(row.result.warning)
+                warning = row.result.warning
+                if a and a.warning:
+                    warning = warning.removeprefix(a.warning).removeprefix("; ")
+                if warning:
+                    lines.append(warning)
         if progress:
             lines.append(f"{progress.percent}% · hops {progress.hops_done}/{progress.hops_total or '?'}")
         if brief and lines:
@@ -827,6 +843,12 @@ class App:
                     )
             if brief:
                 return "  ·  ".join(lines)
+            if a.vorbis_table and not a.warning:
+                lines.append({
+                    "vorbis": t("Vorbis 专用码表", "Vorbis level table"),
+                    "aac-forced": t("Vorbis：强制 AAC 码表", "Vorbis: forced AAC level table"),
+                    "manual": t("Vorbis：手动 Level 优先", "Vorbis: manual level override"),
+                }[a.vorbis_table])
             lines.extend(
                 [
                     str(row.path),

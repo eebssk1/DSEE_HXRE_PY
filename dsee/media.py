@@ -150,10 +150,12 @@ def probe(path: Path | str, tools: MediaTools) -> MediaInfo:
     bits = _integer(audio.get("bits_per_raw_sample"), _integer(audio.get("bits_per_sample")))
     if bits <= 0:
         bits = 32 if "s32" in fmt or "flt" in fmt else 8 if "u8" in fmt else 16
+    stream_rate = _integer(audio.get("bit_rate"), -1)
     facts = MediaFacts(
         _integer(audio.get("sample_rate")), _integer(audio.get("channels")), bits,
-        _integer(audio.get("bit_rate"), _integer(container.get("bit_rate"))),
+        stream_rate if stream_rate >= 0 else _integer(container.get("bit_rate")),
         str(audio.get("codec_name") or "").lower(), "cbr" in source.name.lower(),
+        bit_rate_from_container=stream_rate < 0,
     )
     if facts.rate <= 0:
         raise MediaError("invalid input sample rate")

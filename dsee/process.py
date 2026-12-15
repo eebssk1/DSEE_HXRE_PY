@@ -127,6 +127,8 @@ def run_job(job: Job, on_hop: HopCallback | None = None, prepared: Prepared | No
         if plan.f80 and plan.work_rate > 48000:
             note = "Forced hi-res F80 may introduce artifacts; prefer 1× and a post-DSP file rate"
             warning = f"{note}; {warning}" if warning else note
+        if plan.warning:
+            warning = f"{plan.warning}; {warning}" if warning else plan.warning
         if file_stamp(plan.path) != plan.stamp:
             raise RuntimeError(f"source changed during processing: {plan.path}")
         publish(staged, job.output)

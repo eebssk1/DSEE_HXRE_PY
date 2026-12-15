@@ -286,6 +286,12 @@ class Preferences(tk.Toplevel):
             ),
             ("bits", t("输出位深", "Bit depth"), BITS, [f"{b}-bit" for b in BITS]),
             ("codec", t("输出编码", "Codec"), CODECS, ("PCM WAV", "FLAC", "ALAC (M4A)")),
+            (
+                "force_aac_table",
+                t("Vorbis 自动等级码表", "Vorbis auto level"),
+                (False, True),
+                (t("自动（优先专用表）", "Auto (Vorbis)"), t("强制 AAC 码表", "Force AAC table")),
+            ),
         )
         for row, (key, label, values, labels) in enumerate(options, 2):
             ttk.Label(tab, text=label).grid(row=row, column=0, sticky="w")
@@ -296,14 +302,14 @@ class Preferences(tk.Toplevel):
             self.controls[key] = box
         self.audio_state()
         note(
-            6,
+            2 + len(options),
             t(
                 "指定采样率时，DSEE 完成后再用 soxr 重采样。仅 HEQ 的轨道不受 HEQ 旁路影响。",
                 "soxr resamples after DSEE. HEQ bypass does not apply to HEQ-only tracks.",
             ),
         )
         note(
-            7,
+            3 + len(options),
             t(
                 "32 位 FLAC / ALAC 实测为 24 位。保留 32 位整数请用 PCM WAV。",
                 "FLAC / ALAC write 24 bits here. Choose PCM WAV for 32-bit integers.",

@@ -60,11 +60,13 @@ class Settings:
     out_dir: str = ""
     last_ffmpeg: str = ""
     last_ffprobe: str = ""
+    force_aac_table: bool = False
 
     def options(self) -> Advanced | None:
         if not self.advanced:
             return None
-        return Advanced(heq=self.heq, file_rate=self.rate, file_bits=self.bits, file_codec=self.codec)
+        return Advanced(heq=self.heq, file_rate=self.rate, file_bits=self.bits, file_codec=self.codec,
+                        force_aac_table=self.force_aac_table)
 
     def set_color(self, color: str) -> None:
         self.color = color

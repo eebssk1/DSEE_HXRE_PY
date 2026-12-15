@@ -32,6 +32,7 @@ class Advanced:
     file_rate: int = 0
     file_bits: int = 32  # 0 follows Track.output_bits
     file_codec: str = "flac"  # empty follows the source
+    force_aac_table: bool = False
 
     def __post_init__(self) -> None:
         if self.file_rate and self.file_rate not in FILE_RATES:
@@ -77,6 +78,8 @@ class Analysis:
     work_rate: int = 0  # cfg.src, after InputFsconv
     dsp_rate: int = 0  # cfg.dst, before optional file resampling
     error: str | None = None
+    vorbis_table: str | None = None
+    warning: str | None = None
 
     @property
     def processable(self) -> bool:
@@ -105,8 +108,15 @@ class Analysis:
 
     def with_session(self, session: Session) -> "Analysis":
         cfg = session.cfg
+        warning = None
+        if session.vorbis_table == "aac-fallback":
+            f = self.info.facts
+            rate = f"{f.bit_rate} bit/s" if f.bit_rate and not f.bit_rate_from_container else "unknown bitrate"
+            warning = (f"Vorbis: {rate}, {f.rate} Hz, {f.channels} ch outside tested table; "
+                       "using AAC level table")
         return replace(self, level=session.level, mode=session.source.mode, f76=bool(cfg.f76),
-                       f80=bool(cfg.f80), active=bool(cfg.active), work_rate=cfg.src, dsp_rate=cfg.dst)
+                       f80=bool(cfg.f80), active=bool(cfg.active), work_rate=cfg.src, dsp_rate=cfg.dst,
+                       vorbis_table=session.vorbis_table, warning=warning)
 
 
 def _analyze(track: Track, advanced: Advanced | None, info: MediaInfo,
@@ -121,7 +131,8 @@ def _analyze(track: Track, advanced: Advanced | None, info: MediaInfo,
         raise ValueError(f"unsupported output bits: {bits}")
     if track.up_factor is not None and track.up_factor not in FACTORS:
         raise ValueError(f"unsupported factor: {track.up_factor}")
-    options = Overrides(level, force, advanced.heq if advanced else True)
+    options = Overrides(level, force, advanced.heq if advanced else True,
+                        force_aac_table=bool(advanced and advanced.force_aac_table))
     # Different factors can resolve to the same device rate on hi-res content.
     probed: dict[int, tuple[bool, bool]] = {}
     allowed = []
